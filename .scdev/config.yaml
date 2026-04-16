@@ -1,0 +1,86 @@
+version: 1
+name: ${PROJECTDIR}
+domain: ${PROJECTNAME}.${SCDEV_DOMAIN}
+
+info: |
+  ## ${PROJECTNAME}
+
+  Sylius e-commerce application.
+
+  Run `scdev setup` to scaffold and install the project.
+
+  Default admin login after setup:
+    Email:    sylius@example.com
+    Password: sylius
+
+variables:
+  DB_PASSWORD: sylius
+  DB_NAME: sylius
+
+shared:
+  router: true
+  mail: true
+  db: true
+
+services:
+  app:
+    image: php:8.3-cli-alpine
+    command: >-
+      sh -c "
+      if [ ! -f .setup-complete ]; then
+        echo 'Waiting for setup... Run: scdev setup';
+        while [ ! -f .setup-complete ]; do sleep 2; done;
+      fi;
+      apk add --no-cache bash git unzip nodejs npm > /dev/null 2>&1;
+      if [ ! -f /usr/local/etc/php/conf.d/zz-sylius.ini ]; then
+        printf 'memory_limit=-1\n' > /usr/local/etc/php/conf.d/zz-sylius.ini;
+      fi;
+      if [ ! -f /usr/local/bin/install-php-extensions ]; then
+        wget -qO /usr/local/bin/install-php-extensions https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions;
+        chmod +x /usr/local/bin/install-php-extensions;
+        install-php-extensions intl pdo_mysql gd bcmath opcache exif zip;
+      fi;
+      if ! command -v composer > /dev/null 2>&1; then
+        wget -qO- https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer;
+      fi;
+      if ! command -v symfony > /dev/null 2>&1; then
+        wget -q https://get.symfony.com/cli/installer -O - | bash > /dev/null 2>&1;
+        cp \$HOME/.symfony5/bin/symfony /usr/local/bin/symfony;
+      fi;
+      composer install --no-interaction;
+      if [ -f package.json ] && [ ! -f public/build/shop/manifest.json ]; then
+        npm install --no-audit --no-fund && npm run build;
+      fi;
+      exec symfony server:start --no-tls --port=8000 --allow-all-ip"
+    working_dir: /app
+    volumes:
+      - ${PROJECTPATH}:/app
+    environment:
+      APP_ENV: dev
+      APP_SECRET: ${PROJECTNAME}-dev-secret-change-me
+      DATABASE_URL: "mysql://root:${DB_PASSWORD}@db:3306/${DB_NAME}?serverVersion=8.0&charset=utf8mb4"
+      MAILER_DSN: "smtp://mail:1025"
+      COMPOSER_ALLOW_SUPERUSER: "1"
+      SYMFONY_TRUSTED_PROXIES: "private_ranges"
+    routing:
+      port: 8000
+
+  db:
+    image: mysql:8.0
+    volumes:
+      - db_data:/var/lib/mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME}
+
+mutagen:
+  ignore:
+    - vendor
+    - node_modules
+    - .scdev
+    - .setup-complete
+    - var
+    - public/media
+    - public/bundles
+    - public/assets
+    - public/build
