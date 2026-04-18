@@ -34,7 +34,7 @@ Setup takes several minutes (Composer pulls ~400 MB of dependencies). When it fi
 
 ## What `scdev setup` does
 
-1. Starts the Docker containers (app + MySQL) — PHP, extensions, Composer, Node, pnpm, and pnpm all come from the `ghcr.io/scalecommerce/docker-php-cli:8.4.20` image
+1. Starts the Docker containers (app + MySQL) — PHP, extensions, Composer, Node, npm, and pnpm all come from the `ghcr.io/scalecommerce/docker-php-cli:8.4.20` image
 2. Writes `memory_limit=-1` to `/etc/php/conf.d/zz-sylius.ini` and installs the Symfony CLI
 3. Scaffolds Sylius via `composer create-project sylius/sylius-standard /tmp/app` and copies it into `/app`
 4. Runs `composer update --with-all-dependencies sylius/sylius sylius/sylius-standard` — picks up the latest 2.x patch releases (see "What's included" for why this matters)

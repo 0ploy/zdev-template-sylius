@@ -20,7 +20,7 @@ default:
     @scdev step "Installing Sylius (database, schema, fixtures, admin user)"
     scdev exec app php bin/console sylius:install --no-interaction
     @scdev step "Installing pnpm dependencies and building frontend assets"
-    scdev exec app sh -c "pnpm install --no-audit --no-fund && pnpm run build"
+    scdev exec app sh -c "pnpm install && pnpm run build"
     @scdev step "Finalizing setup"
     scdev exec app sh -c "grep -qxF '.setup-complete' .gitignore 2>/dev/null || echo '.setup-complete' >> .gitignore; touch .setup-complete"
     @scdev step "Setup complete! Sylius will start automatically."

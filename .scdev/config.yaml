@@ -38,7 +38,7 @@ services:
       fi;
       composer install --no-interaction;
       if [ -f package.json ] && [ ! -f public/build/shop/manifest.json ]; then
-        pnpm install --no-audit --no-fund && pnpm run build;
+        pnpm install && pnpm run build;
       fi;
       exec symfony server:start --no-tls --port=${PORT} --allow-all-ip"
     working_dir: /app
