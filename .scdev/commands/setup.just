@@ -7,10 +7,8 @@
 [no-exit-message]
 default:
     scdev start -q
-    @scdev step "Installing PHP extensions (intl, pdo_mysql, gd, bcmath, opcache, exif, zip) and Node.js"
-    scdev exec app sh -c "apk add --no-cache bash git unzip nodejs npm && printf 'memory_limit=-1\n' > /usr/local/etc/php/conf.d/zz-sylius.ini && wget -qO /usr/local/bin/install-php-extensions https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions && chmod +x /usr/local/bin/install-php-extensions && install-php-extensions intl pdo_mysql gd bcmath opcache exif zip"
-    @scdev step "Installing Composer and Symfony CLI"
-    scdev exec app sh -c "wget -qO- https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer && wget -q https://get.symfony.com/cli/installer -O - | bash && cp \$HOME/.symfony5/bin/symfony /usr/local/bin/symfony"
+    @scdev step "Installing Symfony CLI"
+    scdev exec app sh -c "wget -q https://get.symfony.com/cli/installer -O - | bash && cp \$HOME/.symfony5/bin/symfony /usr/local/bin/symfony"
     @scdev step "Scaffolding Sylius (this takes several minutes)"
     scdev exec app sh -c "rm -rf /tmp/app && composer create-project sylius/sylius-standard /tmp/app --no-interaction"
     @scdev step "Copying project files"
@@ -21,8 +19,8 @@ default:
     scdev exec app sh -c "until nc -z db 3306 2>/dev/null; do sleep 1; done"
     @scdev step "Installing Sylius (database, schema, fixtures, admin user)"
     scdev exec app php bin/console sylius:install --no-interaction
-    @scdev step "Installing npm dependencies and building frontend assets"
-    scdev exec app sh -c "npm install --no-audit --no-fund && npm run build"
+    @scdev step "Installing pnpm dependencies and building frontend assets"
+    scdev exec app sh -c "pnpm install --no-audit --no-fund && pnpm run build"
     @scdev step "Finalizing setup"
     scdev exec app sh -c "grep -qxF '.setup-complete' .gitignore 2>/dev/null || echo '.setup-complete' >> .gitignore; touch .setup-complete"
     @scdev step "Setup complete! Sylius will start automatically."

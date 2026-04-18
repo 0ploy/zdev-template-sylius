@@ -16,6 +16,7 @@ info: |
 variables:
   DB_PASSWORD: sylius
   DB_NAME: sylius
+  PORT: 80
 
 shared:
   router: true
@@ -24,24 +25,12 @@ shared:
 
 services:
   app:
-    image: php:8.3-cli-alpine
+    image: ghcr.io/scalecommerce/docker-php-cli:8.4.20
     command: >-
       sh -c "
       if [ ! -f .setup-complete ]; then
         echo 'Waiting for setup... Run: scdev setup';
         while [ ! -f .setup-complete ]; do sleep 2; done;
-      fi;
-      apk add --no-cache bash git unzip nodejs npm > /dev/null 2>&1;
-      if [ ! -f /usr/local/etc/php/conf.d/zz-sylius.ini ]; then
-        printf 'memory_limit=-1\n' > /usr/local/etc/php/conf.d/zz-sylius.ini;
-      fi;
-      if [ ! -f /usr/local/bin/install-php-extensions ]; then
-        wget -qO /usr/local/bin/install-php-extensions https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions;
-        chmod +x /usr/local/bin/install-php-extensions;
-        install-php-extensions intl pdo_mysql gd bcmath opcache exif zip;
-      fi;
-      if ! command -v composer > /dev/null 2>&1; then
-        wget -qO- https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer;
       fi;
       if ! command -v symfony > /dev/null 2>&1; then
         wget -q https://get.symfony.com/cli/installer -O - | bash > /dev/null 2>&1;
@@ -49,9 +38,9 @@ services:
       fi;
       composer install --no-interaction;
       if [ -f package.json ] && [ ! -f public/build/shop/manifest.json ]; then
-        npm install --no-audit --no-fund && npm run build;
+        pnpm install --no-audit --no-fund && pnpm run build;
       fi;
-      exec symfony server:start --no-tls --port=8000 --allow-all-ip"
+      exec symfony server:start --no-tls --port=${PORT} --allow-all-ip"
     working_dir: /app
     volumes:
       - ${PROJECTPATH}:/app
@@ -63,7 +52,7 @@ services:
       COMPOSER_ALLOW_SUPERUSER: "1"
       SYMFONY_TRUSTED_PROXIES: "private_ranges"
     routing:
-      port: 8000
+      port: ${PORT}
 
   db:
     image: mysql:8.0
