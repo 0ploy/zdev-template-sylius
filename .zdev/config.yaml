@@ -1,13 +1,13 @@
 version: 1
 name: ${PROJECTDIR}
-domain: ${PROJECTNAME}.${SCDEV_DOMAIN}
+domain: ${PROJECTNAME}.${ZDEV_DOMAIN}
 
 info: |
   ## ${PROJECTNAME}
 
   Sylius e-commerce application.
 
-  Run `scdev setup` to scaffold and install the project.
+  Run `zdev setup` to scaffold and install the project.
 
   Default admin login after setup:
     Email:    sylius@example.com
@@ -29,7 +29,7 @@ services:
     command: >-
       sh -c "
       if [ ! -f .setup-complete ]; then
-        echo 'Waiting for setup... Run: scdev setup';
+        echo 'Waiting for setup... Run: zdev setup';
         while [ ! -f .setup-complete ]; do sleep 2; done;
       fi;
       if ! command -v symfony > /dev/null 2>&1; then
@@ -66,7 +66,7 @@ mutagen:
   ignore:
     - vendor
     - node_modules
-    - .scdev
+    - .zdev
     - .setup-complete
     - var
     - public/media
