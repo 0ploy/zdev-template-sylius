@@ -4,26 +4,27 @@ A starter template for [zdev](https://github.com/0ploy/zdev) that scaffolds a Sy
 
 ## What's included
 
-- PHP 8.4 via ScaleCommerce's prebuilt [`docker-php-cli`](https://github.com/ScaleCommerce/docker-php-cli) image (`ghcr.io/scalecommerce/docker-php-cli:8.4.20`), which ships with all extensions Sylius needs (`intl`, `pdo_mysql`, `gd`, `bcmath`, `opcache`, `exif`, `zip`, plus `apcu`, `redis`, `memcached`, etc.), Composer, Node.js, npm, and pnpm already baked in — no runtime extension install
-- `memory_limit=-1` configured via `/etc/php/conf.d/zz-sylius.ini` so Composer and `sylius:install` don't OOM on large operations
+- PHP 8.4 via ScaleCommerce's prebuilt [`docker-php-cli`](https://github.com/ScaleCommerce/docker-php-cli) image (`ghcr.io/scalecommerce/docker-php-cli:8.4.20`), which ships all extensions Sylius needs (`intl`, `pdo_mysql`, `gd`, `bcmath`, `opcache`, `exif`, `zip`, plus `apcu`, `redis`, `memcached`, etc.), Composer, Node.js, and pnpm already baked in — no runtime extension install
+- [zpinit](https://github.com/0ploy/zpinit) as PID 1 in supervise mode; the Symfony CLI dev server runs as a supervised service (a crash keeps the container up and recoverable), with the Symfony CLI baked into `.zdev/Dockerfile`
 - MySQL 8.0 database
-- Symfony CLI dev server (installed during setup)
-- [Sylius Standard](https://github.com/Sylius/Sylius-Standard) scaffolded via `composer create-project sylius/sylius-standard` (the official starting point recommended by the [Sylius installation docs](https://docs.sylius.com/the-book/sylius-ce-installation)), then **upgraded to the latest `sylius/*` patches via `composer update`** (the sylius-standard meta-package ships a `composer.lock` that pins older versions; without this step a fresh install lands on an already-outdated core)
-- Database schema, fixtures, and default admin user installed via `sylius:install`
-- Shop/admin assets compiled via `pnpm run build` (Webpack Encore)
+- [Sylius Standard](https://github.com/Sylius/Sylius-Standard) scaffolded via `composer create-project sylius/sylius-standard` (the official starting point recommended by the [Sylius installation docs](https://docs.sylius.com/the-book/sylius-ce-installation)), then **upgraded to the latest `sylius/*` patches via `composer update`** at create time (the sylius-standard meta-package ships a `composer.lock` that pins older versions; without this step a fresh install lands on an already-outdated core)
+- Database schema, fixtures, and default admin user installed via `sylius:install` on first boot (guarded, so it runs once per fresh database and never wipes an initialized one)
+- Shop/admin assets compiled via `pnpm run build` (Webpack Encore) on first boot
 - HTTPS via zdev's shared Traefik router, with **`SYMFONY_TRUSTED_PROXIES=private_ranges`** so Symfony generates `https://` URLs behind the reverse proxy (without this, the admin login bounces and the Web Debug Toolbar hangs on "Loading…" — see Troubleshooting)
 - Mailpit integration (`MAILER_DSN=smtp://mail:1025`) — all outgoing mail is caught
-- Mutagen file sync (macOS) with `vendor/`, `var/`, `node_modules/`, `public/build/`, `public/bundles/`, `public/media/`, `public/assets/`, `.zdev/`, and `.setup-complete` kept inside the container for speed
+- Mutagen file sync (macOS) with `vendor/`, `var/`, `node_modules/`, `public/build/`, `public/bundles/`, `public/media/`, `public/assets/`, and `.zdev/` kept inside the container for speed
 
 ## Usage
 
 ```bash
 zdev create sylius my-shop
 cd my-shop
-zdev setup
+zdev start
 ```
 
-Setup takes several minutes (Composer pulls ~400 MB of dependencies). When it finishes, the shop is running at `https://my-shop.0ploy.dev`.
+`zdev create` scaffolds the project (a few minutes: `composer create-project` + upgrade). The
+first `zdev start` builds the image, installs deps, initializes the database, and builds assets —
+also several minutes. When it finishes, the shop is running at `https://my-shop.0ploy.dev`.
 
 ## Default credentials
 
@@ -32,18 +33,25 @@ Setup takes several minutes (Composer pulls ~400 MB of dependencies). When it fi
   - Email: `sylius@example.com`
   - Password: `sylius`
 
-## What `zdev setup` does
+## How it works
 
-1. Starts the Docker containers (app + MySQL) — PHP, extensions, Composer, Node, npm, and pnpm all come from the `ghcr.io/scalecommerce/docker-php-cli:8.4.20` image
-2. Writes `memory_limit=-1` to `/etc/php/conf.d/zz-sylius.ini` and installs the Symfony CLI
-3. Scaffolds Sylius via `composer create-project sylius/sylius-standard /tmp/app` and copies it into `/app`
-4. Runs `composer update --with-all-dependencies sylius/sylius sylius/sylius-standard` — picks up the latest 2.x patch releases (see "What's included" for why this matters)
-5. Waits for MySQL to accept connections
-6. Runs `php bin/console sylius:install --no-interaction` — creates the database schema, loads fixtures, sets up the admin user
-7. Runs `pnpm install && pnpm run build` — compiles the shop and admin frontend assets via Webpack Encore (must run after `composer update` because `package.json` has `file:vendor/sylius/sylius/...` entries)
-8. Marks setup complete — the Symfony dev server starts automatically
+**At create time**, `zdev create` runs [.zdev/scaffold.sh](.zdev/scaffold.sh) once, in a throwaway
+container (no DB service): it scaffolds Sylius via `composer create-project`, upgrades the `sylius/*`
+packages, and copies the source into your project (not `vendor/`/`node_modules/`, which install at
+boot). After it succeeds, zdev renames the hook to `.zdev/scaffold.sh.disabled`.
 
-Full script: [.zdev/commands/setup.just](.zdev/commands/setup.just).
+**On every boot**, zpinit runs the steps in [.zdev/zpinit/entrypoint.d/](.zdev/zpinit/entrypoint.d/)
+and then supervises the dev server:
+
+1. `10-install.sh` — `composer install` (a no-op once `vendor/` is populated).
+2. `20-database.sh` — waits for MySQL, then runs `sylius:install` **only if the database isn't
+   initialized yet** (checks for the admin-user table). This one guard is important: `sylius:install`
+   is destructive if re-run, so it must never fire on an already-set-up database. It's also what
+   makes a teammate's first `zdev start` after cloning Just Work — their fresh DB gets initialized.
+3. `30-assets.sh` — `pnpm install && pnpm run build` **only if `public/build` is missing**.
+
+Because the server is supervised, a crash keeps the container up: `zdev exec` still works and
+`zpctl restart app` brings it back after a fix.
 
 ## Development
 
@@ -95,7 +103,7 @@ This shouldn't happen with this template — `SYMFONY_TRUSTED_PROXIES=private_ra
 
 ### Storefront 500s with "Asset manifest file … manifest.json does not exist"
 
-Webpack Encore hasn't built. Either `zdev setup` was skipped (run it), or you ran `zdev down -v` which cleared `public/build`. The container's entrypoint auto-rebuilds on next start when the manifest is missing — `zdev restart` should be enough. If it persists, run `zdev exec app pnpm install && zdev exec app pnpm run build` manually.
+Webpack Encore hasn't built. The boot step `30-assets.sh` rebuilds automatically when `public/build` is missing, so `zdev restart` should be enough. If it persists, run `zdev exec app pnpm install && zdev exec app pnpm run build` manually.
 
 ### Config change isn't taking effect
 

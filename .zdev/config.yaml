@@ -7,9 +7,10 @@ info: |
 
   Sylius e-commerce application.
 
-  Run `zdev setup` to scaffold and install the project.
+  `zdev create` scaffolds the project; `zdev start` installs deps, initializes
+  the database, builds assets, and runs it (first boot takes several minutes).
 
-  Default admin login after setup:
+  Default admin login:
     Email:    sylius@example.com
     Password: sylius
 
@@ -25,22 +26,11 @@ shared:
 
 services:
   app:
-    image: ghcr.io/scalecommerce/docker-php-cli:8.4.20
-    command: >-
-      sh -c "
-      if [ ! -f .setup-complete ]; then
-        echo 'Waiting for setup... Run: zdev setup';
-        while [ ! -f .setup-complete ]; do sleep 2; done;
-      fi;
-      if ! command -v symfony > /dev/null 2>&1; then
-        wget -q https://get.symfony.com/cli/installer -O - | bash > /dev/null 2>&1;
-        cp \$HOME/.symfony5/bin/symfony /usr/local/bin/symfony;
-      fi;
-      composer install --no-interaction;
-      if [ -f package.json ] && [ ! -f public/build/shop/manifest.json ]; then
-        pnpm install && pnpm run build;
-      fi;
-      exec symfony server:start --no-tls --port=${PORT} --allow-all-ip"
+    # scalecommerce PHP 8.4 + zpinit (supervise mode). On boot zpinit runs
+    # .zdev/zpinit/entrypoint.d/ (composer install, guarded DB install, guarded
+    # asset build) then supervises the dev server. Project is scaffolded once at
+    # `zdev create` time by .zdev/scaffold.sh. See .zdev/Dockerfile.
+    dockerfile: .zdev/Dockerfile
     working_dir: /app
     volumes:
       - ${PROJECTPATH}:/app
@@ -67,7 +57,6 @@ mutagen:
     - vendor
     - node_modules
     - .zdev
-    - .setup-complete
     - var
     - public/media
     - public/bundles
