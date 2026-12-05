@@ -2,11 +2,11 @@
 # Create-time scaffold hook. `zdev create` runs this ONCE, in a throwaway
 # container (no DB service, entrypoint overridden to a shell). It generates the
 # project SOURCE only; deps install and the database initializes at first boot
-# (see zpinit/entrypoint.d/). The DB can't be set up here — there's no db
+# (see zpinit/entrypoint.d/). The DB can't be set up here, there's no db
 # service in the throwaway.
 #
 # composer create-project needs an empty dir, but /app holds .zdev/, so we
-# scaffold into /tmp and copy the source to /app — not vendor/, node_modules/ or
+# scaffold into /tmp and copy the source to /app, not vendor/, node_modules/ or
 # var/ (container-only, in mutagen.ignore; installed/regenerated at boot).
 # We also upgrade Sylius past sylius-standard's pinned lock here, so the
 # committed composer.lock is current; boot then just `composer install`s it.

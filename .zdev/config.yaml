@@ -14,6 +14,11 @@ info: |
     Email:    sylius@example.com
     Password: sylius
 
+  Project commands (`zdev run` lists them):
+    zdev run console <cmd>     Run any bin/console command
+    zdev run composer <cmd>    Run composer in the container
+    zdev run pnpm <cmd>        Run pnpm in the container
+
 variables:
   DB_PASSWORD: sylius
   DB_NAME: sylius
@@ -26,7 +31,7 @@ shared:
 
 services:
   app:
-    # scalecommerce PHP 8.4 + zpinit (supervise mode). On boot zpinit runs
+    # scalecommerce PHP 8.5 + zpinit (supervise mode). On boot zpinit runs
     # .zdev/zpinit/entrypoint.d/ (composer install, guarded DB install, guarded
     # asset build) then supervises the dev server. Project is scaffolded once at
     # `zdev create` time by .zdev/scaffold.sh. See .zdev/Dockerfile.
@@ -37,7 +42,7 @@ services:
     environment:
       APP_ENV: dev
       APP_SECRET: ${PROJECTNAME}-dev-secret-change-me
-      DATABASE_URL: "mysql://root:${DB_PASSWORD}@db:3306/${DB_NAME}?serverVersion=8.0&charset=utf8mb4"
+      DATABASE_URL: "mysql://root:${DB_PASSWORD}@db:3306/${DB_NAME}?serverVersion=8.4&charset=utf8mb4"
       MAILER_DSN: "smtp://mail:1025"
       COMPOSER_ALLOW_SUPERUSER: "1"
       SYMFONY_TRUSTED_PROXIES: "private_ranges"
@@ -45,7 +50,7 @@ services:
       port: ${PORT}
 
   db:
-    image: mysql:8.0
+    image: mysql:8.4
     volumes:
       - db_data:/var/lib/mysql
     environment:

@@ -1,4 +1,4 @@
-# The Sylius dev server, supervised by zpinit (mode 3 — the image has no CMD).
+# The Sylius dev server, supervised by zpinit (mode 3: the image has no CMD).
 #
 # Runs after entrypoint.d/ (composer install, DB install, asset build).
 # `server:start` runs in the foreground, so zpinit supervises it. A crash keeps

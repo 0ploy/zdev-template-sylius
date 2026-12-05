@@ -1,5 +1,5 @@
 #!/bin/sh
-# Boot step 3: build frontend assets — once, guarded. public/build lives in the
+# Boot step 3: build frontend assets, once, guarded. public/build lives in the
 # Mutagen volume (in mutagen.ignore, regenerable), so it survives restarts but
 # is absent on a cold boot / fresh clone. Rebuild only when it's missing.
 set -eu

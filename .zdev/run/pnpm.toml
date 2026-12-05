@@ -1,0 +1,6 @@
+# zdev run pnpm add zod  ->  pnpm add zod, in the app container
+description = "pnpm in the app container (add, remove, update, run ...)"
+service = "app"
+run = '''
+pnpm "$@"
+'''
